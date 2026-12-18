@@ -40,11 +40,22 @@ jobs:
         run: |
           PROJECT_DIR=$(find . -maxdepth 3 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -printf '%h\n' | head -n 1)
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Error: Could not find settings.gradle.kts or settings.gradle in the repository."
+            ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Unpacking $ZIP_FILE..."
+              mkdir -p _extracted
+              unzip -q -o "$ZIP_FILE" -d _extracted
+              PROJECT_DIR=$(find _extracted -maxdepth 4 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -printf '%h\n' | head -n 1)
+            fi
+          fi
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Missing Gradle project files in repository."
             ls -la
             exit 1
           fi
-          echo "Found Gradle project in: $PROJECT_DIR"
+
+          echo "Building Gradle project in: $PROJECT_DIR"
           cd "$PROJECT_DIR"
 
           if [ -f gradlew ]; then
