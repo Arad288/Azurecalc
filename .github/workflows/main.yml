@@ -38,6 +38,15 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          PROJECT_DIR=$(find . -maxdepth 3 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Error: Could not find settings.gradle.kts or settings.gradle in the repository."
+            ls -la
+            exit 1
+          fi
+          echo "Found Gradle project in: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+
           if [ -f gradlew ]; then
             chmod +x gradlew
             GRADLE="./gradlew"
@@ -47,9 +56,9 @@ jobs:
 
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
-            export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
+            export KEYSTORE_PATH="$PWD/my-upload-key.jks"
             "$GRADLE" :app:assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/*.apk AzureCalc-release.apk
+            cp app/build/outputs/apk/release/*.apk "${{ github.workspace }}/AzureCalc-release.apk"
             echo "APK_FILE=AzureCalc-release.apk" >> "$GITHUB_ENV"
           else
             if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
@@ -66,7 +75,7 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
             "$GRADLE" :app:assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/*.apk AzureCalc.apk
+            cp app/build/outputs/apk/debug/*.apk "${{ github.workspace }}/AzureCalc.apk"
             echo "APK_FILE=AzureCalc.apk" >> "$GITHUB_ENV"
           fi
 
